@@ -6,10 +6,15 @@ async function getActivities(req, res, next) {
   try {
     const { projectId, action, page = 1, limit = 50 } = req.query;
 
+    const projects = await Project.find(
+      getAuthorizedProjectFilter(req.user, req.activeCompanyId)
+    ).select('_id');
+    const allowedIds = projects.map((p) => p._id);
+
     let query = {};
-    if (req.user.role !== 'Admin') {
-      const projects = await Project.find(getAuthorizedProjectFilter(req.user)).select('_id');
-      const allowedIds = projects.map((p) => p._id);
+    if (req.user.role === 'Super Admin' || req.user.role === 'Admin') {
+      query = { projectId: { $in: allowedIds } };
+    } else {
       query = {
         $or: [{ projectId: { $in: allowedIds } }, { userId: req.user._id }],
       };

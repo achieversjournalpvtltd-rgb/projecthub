@@ -15,15 +15,16 @@ const TEMP_QUOTATION_DIR = path.resolve(UPLOADS_ROOT, 'quotations/_pending');
 async function getQuotations(req, res, next) {
   try {
     const { status, projectId, search = '', startDate, endDate } = req.query;
-    let query = {};
-
-    if (req.user.role !== 'Admin') {
-      const authorizedProjects = await Project.find(getAuthorizedProjectFilter(req.user)).select('_id');
-      const allowedIds = authorizedProjects.map((p) => p._id);
-      query = {
-        $or: [{ projectId: { $in: allowedIds } }, { createdBy: req.user._id }],
-      };
-    }
+    const authorizedProjects = await Project.find(
+      getAuthorizedProjectFilter(req.user, req.activeCompanyId)
+    ).select('_id');
+    const allowedIds = authorizedProjects.map((p) => p._id);
+    let query =
+      req.user.role === 'Admin' || req.user.role === 'Super Admin'
+        ? { projectId: { $in: allowedIds } }
+        : {
+            $or: [{ projectId: { $in: allowedIds } }, { createdBy: req.user._id }],
+          };
 
     if (status) query.status = status;
     if (projectId) query.projectId = projectId;

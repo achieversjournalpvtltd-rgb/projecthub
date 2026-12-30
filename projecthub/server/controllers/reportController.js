@@ -4,8 +4,8 @@ const { User } = require('../models/User');
 const Activity = require('../models/Activity');
 const { getAuthorizedProjectFilter } = require('../middleware/auth');
 
-async function getScopedData(user) {
-  const projectFilter = getAuthorizedProjectFilter(user);
+async function getScopedData(user, activeCompanyId = null) {
+  const projectFilter = getAuthorizedProjectFilter(user, activeCompanyId);
   const projects = await Project.find(projectFilter)
     .populate('projectManager', 'name email role')
     .populate('teamMembers', 'name email role')
@@ -38,7 +38,7 @@ function getDelayedDays(p) {
 async function getDashboardReport(req, res, next) {
   try {
     const [{ projects, projectIds, tasks }, totalTeamMembers, recentActivities] = await Promise.all([
-      getScopedData(req.user),
+      getScopedData(req.user, req.activeCompanyId),
       User.countDocuments({ isActive: true }),
       Activity.find({
         $or: [{ projectId: { $in: [] } }],
@@ -186,7 +186,7 @@ async function getDashboardReport(req, res, next) {
 
 async function getProjectsReport(req, res, next) {
   try {
-    const { projects } = await getScopedData(req.user);
+    const { projects } = await getScopedData(req.user, req.activeCompanyId);
 
     const reportRows = projects.map((p) => {
       const start = p.startDate ? new Date(p.startDate) : new Date();
@@ -233,7 +233,7 @@ async function getProjectsReport(req, res, next) {
 
 async function getTasksReport(req, res, next) {
   try {
-    const { tasks } = await getScopedData(req.user);
+    const { tasks } = await getScopedData(req.user, req.activeCompanyId);
     const now = new Date();
 
     const byStatus = TASK_STATUSES.map((status) => ({
@@ -265,7 +265,7 @@ async function getTasksReport(req, res, next) {
 
 async function getTeamReport(req, res, next) {
   try {
-    const { tasks, projects } = await getScopedData(req.user);
+    const { tasks, projects } = await getScopedData(req.user, req.activeCompanyId);
     const users = await User.find({ isActive: true }).select('-password');
     const now = new Date();
 

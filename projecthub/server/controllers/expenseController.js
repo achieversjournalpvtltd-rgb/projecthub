@@ -143,16 +143,23 @@ async function getExpenses(req, res, next) {
   try {
     const { status, projectId, employee, developerId, monthYear, startDate, endDate } = req.query;
 
-    const projects = await Project.find(getAuthorizedProjectFilter(req.user))
+    const projects = await Project.find(
+      getAuthorizedProjectFilter(req.user, req.activeCompanyId)
+    )
       .populate('teamMembers', 'name email role')
       .sort({ createdAt: -1 });
 
     const allowedIds = projects.map((p) => p._id);
-    const expenseQuery = {};
+    const expenseQuery = { projectId: { $in: allowedIds } };
 
-    if (req.user.role === 'Admin') {
-      // Admin can view all company expenses
-      if (projectId) expenseQuery.projectId = projectId;
+    if (req.user.role === 'Admin' || req.user.role === 'Super Admin') {
+      // Admin/Super Admin views expenses strictly within the active company's projects
+      if (projectId) {
+        if (!allowedIds.some((id) => id.toString() === projectId)) {
+          return res.status(403).json({ message: 'Forbidden: project outside active company.' });
+        }
+        expenseQuery.projectId = projectId;
+      }
       if (developerId) expenseQuery.developerId = developerId;
       if (employee) expenseQuery.employeeName = employee;
     } else {

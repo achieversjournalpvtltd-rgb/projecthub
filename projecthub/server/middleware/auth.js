@@ -88,12 +88,19 @@ function getAuthorizedProjectFilter(user, activeCompanyId = null, includeDeleted
   const base = includeDeleted ? {} : { isDeleted: { $ne: true } };
 
   if (user.role === 'Super Admin') {
-    if (activeCompanyId) base.companyId = activeCompanyId;
-    return base;
+    if (activeCompanyId) {
+      base.companyId = activeCompanyId;
+      return base;
+    }
+    // Strict company isolation: no common mixed data when no company is selected
+    return { _id: null };
   }
 
   if (user.companyId) {
     base.companyId = user.companyId;
+  } else {
+    // Non-super-admin without a company cannot see other companies' data
+    return { _id: null };
   }
 
   if (user.role === 'Admin') return base;

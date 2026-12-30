@@ -7,10 +7,16 @@ const { createAndEmitNotification } = require('../socket/socketHandler');
 
 async function getTeamMembers(req, res, next) {
   try {
-    const users = await User.find({ isActive: true }).select('-password').sort({ createdAt: -1 });
-    const authorizedProjects = await Project.find(getAuthorizedProjectFilter(req.user)).select(
-      '_id name projectId projectManager teamMembers status'
-    );
+    const targetCompanyId = req.activeCompanyId || req.user.companyId || null;
+    if (!targetCompanyId) {
+      return res.json({ members: [] });
+    }
+    const users = await User.find({ isActive: true, companyId: targetCompanyId })
+      .select('-password')
+      .sort({ createdAt: -1 });
+    const authorizedProjects = await Project.find(
+      getAuthorizedProjectFilter(req.user, targetCompanyId)
+    ).select('_id name projectId projectManager teamMembers status');
     const projectIds = authorizedProjects.map((p) => p._id);
     const tasks = await Task.find({ projectId: { $in: projectIds } }).select(
       'assignedTo status dueDate projectId'
@@ -69,17 +75,22 @@ async function createTeamMember(req, res, next) {
     }
 
     let targetRole = role && USER_ROLES.includes(role) ? role : 'Developer';
-    if (req.user.role !== 'Admin') {
+    if (req.user.role !== 'Admin' && req.user.role !== 'Super Admin') {
+      targetRole = 'Developer';
+    }
+    if (targetRole === 'Super Admin' && req.user.role !== 'Super Admin') {
       targetRole = 'Developer';
     }
 
     const member = await User.create({
+      companyId: req.activeCompanyId || req.user.companyId || null,
       name: name.trim(),
       email: email.toLowerCase().trim(),
       password: password && password.length >= 6 ? password : 'Password@123',
       role: targetRole,
       jobTitle: jobTitle || 'Software Engineer',
       department: department || 'Engineering',
+      monthlySalary: Number(req.body.monthlySalary) || 0,
       invitedBy: req.user._id,
     });
 

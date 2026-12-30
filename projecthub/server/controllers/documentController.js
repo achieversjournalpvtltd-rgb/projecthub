@@ -20,7 +20,9 @@ async function getDocuments(req, res, next) {
       }
       query = { projectId };
     } else {
-      const projects = await Project.find(getAuthorizedProjectFilter(req.user)).select('_id');
+      const projects = await Project.find(
+        getAuthorizedProjectFilter(req.user, req.activeCompanyId)
+      ).select('_id');
       query = { projectId: { $in: projects.map((p) => p._id) } };
     }
 

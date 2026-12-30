@@ -21,7 +21,9 @@ async function getTasks(req, res, next) {
       limit = 100,
     } = req.query;
 
-    const authorizedProjects = await Project.find(getAuthorizedProjectFilter(req.user)).select('_id');
+    const authorizedProjects = await Project.find(
+      getAuthorizedProjectFilter(req.user, req.activeCompanyId)
+    ).select('_id');
     const allowedProjectIds = authorizedProjects.map((p) => p._id);
 
     const query = {

@@ -67,6 +67,14 @@ export default function DashboardLayout() {
       });
     }
 
+    // Strict company-based visibility: Super Admin must select a company name before seeing company modules
+    const hasActiveCompany = Boolean(currentCompany && currentCompany._id);
+    if (isSuperAdmin && !hasActiveCompany) {
+      return groups;
+    }
+
+    const companyLabel = currentCompany?.name ? currentCompany.name.toUpperCase() : 'OPERATIONS';
+
     const opsItems = [
       { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
       isModEnabled('projects') && { label: 'Projects & Jobs', to: '/projects', icon: FolderKanban },
@@ -74,7 +82,7 @@ export default function DashboardLayout() {
       isModEnabled('tasks') && { label: 'Tasks & Board', to: '/tasks', icon: CheckSquare },
       isModEnabled('customers') && isAdminOrSuper && { label: 'Customers', to: '/customers', icon: UserCheck },
     ].filter(Boolean);
-    if (opsItems.length) groups.push({ label: 'OPERATIONS', items: opsItems });
+    if (opsItems.length) groups.push({ label: companyLabel, items: opsItems });
 
     const workforceItems = [
       { label: 'Employees', to: '/team', icon: Users },
@@ -110,9 +118,13 @@ export default function DashboardLayout() {
   };
 
   const handleCompanyChange = (e) => {
-    switchCompany(e.target.value);
-    // Soft reload current view data by navigating to current path or reloading
-    window.dispatchEvent(new CustomEvent('projecthub:company-switched', { detail: e.target.value }));
+    const val = e.target.value;
+    switchCompany(val);
+    if (!val || val === 'none') {
+      navigate('/super-admin/companies');
+    } else {
+      window.dispatchEvent(new CustomEvent('projecthub:company-switched', { detail: val }));
+    }
   };
 
   const renderNavLinks = (onClick) => (
@@ -168,18 +180,18 @@ export default function DashboardLayout() {
           </div>
         </div>
 
-        {/* Super Admin Workspace Switcher */}
+        {/* Super Admin Workspace Switcher (Strict Company-Based) */}
         {isSuperAdmin && (
           <div className="px-3 pt-3 pb-2 border-b border-white/10">
             <label className="block text-[10px] font-semibold uppercase tracking-wider text-blue-200/70 mb-1 px-1">
-              Active Workspace
+              Select Company Workspace
             </label>
             <select
-              value={activeCompanyId}
+              value={currentCompany?._id || 'none'}
               onChange={handleCompanyChange}
               className="w-full px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 text-xs text-white focus:outline-none focus:ring-2 focus:ring-white/30"
             >
-              <option value="all" className="text-slate-900">All Companies (Global)</option>
+              <option value="none" className="text-slate-900">— Select a Company —</option>
               {companies.map((c) => (
                 <option key={c._id} value={c._id} className="text-slate-900">
                   {c.name} ({c.industryType})

@@ -14,7 +14,7 @@ api.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`;
   }
   const activeCompanyId = localStorage.getItem('projecthub_active_company');
-  if (activeCompanyId && activeCompanyId !== 'all') {
+  if (activeCompanyId && activeCompanyId !== 'all' && activeCompanyId !== 'none') {
     config.headers['x-company-id'] = activeCompanyId;
   }
   return config;

@@ -59,10 +59,14 @@ export function AuthProvider({ children }) {
   }, [fetchMe]);
 
   const switchCompany = (companyId) => {
-    const val = companyId || 'all';
-    localStorage.setItem('projecthub_active_company', val);
+    const val = !companyId || companyId === 'all' || companyId === 'none' ? '' : companyId;
+    if (val) {
+      localStorage.setItem('projecthub_active_company', val);
+    } else {
+      localStorage.removeItem('projecthub_active_company');
+    }
     setActiveCompanyId(val);
-    const match = companies.find((c) => c._id === val) || null;
+    const match = val ? companies.find((c) => c._id === val) || null : null;
     setCurrentCompany(match);
   };
 
