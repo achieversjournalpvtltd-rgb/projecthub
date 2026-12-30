@@ -27,6 +27,10 @@ const assistantRoutes = require('./routes/assistantRoutes');
 const expenseRoutes = require('./routes/expenseRoutes');
 const zohoRoutes = require('./routes/zohoRoutes');
 const quotationRoutes = require('./routes/quotationRoutes');
+const companyRoutes = require('./routes/companyRoutes');
+const attendanceRoutes = require('./routes/attendanceRoutes');
+const payrollRoutes = require('./routes/payrollRoutes');
+const operationsRoutes = require('./routes/operationsRoutes');
 
 const app = express();
 const server = http.createServer(app);
@@ -76,6 +80,10 @@ app.use('/api/assistant', assistantRoutes);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/zoho', zohoRoutes);
 app.use('/api/quotations', quotationRoutes);
+app.use('/api/companies', companyRoutes);
+app.use('/api/attendance', attendanceRoutes);
+app.use('/api/payroll', payrollRoutes);
+app.use('/api/operations', operationsRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

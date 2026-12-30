@@ -1,7 +1,43 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
-const USER_ROLES = ['Admin', 'Developer'];
+const USER_ROLES = ['Super Admin', 'Admin', 'Developer'];
+
+const PERMISSION_KEYS = [
+  'jobs',
+  'employees',
+  'attendance',
+  'salary',
+  'payroll',
+  'quotations',
+  'expenses',
+  'approvals',
+  'reports',
+];
+
+const DEFAULT_ADMIN_PERMISSIONS = {
+  jobs: true,
+  employees: true,
+  attendance: true,
+  salary: true,
+  payroll: true,
+  quotations: true,
+  expenses: true,
+  approvals: true,
+  reports: true,
+};
+
+const DEFAULT_DEVELOPER_PERMISSIONS = {
+  jobs: false,
+  employees: false,
+  attendance: false,
+  salary: false,
+  payroll: false,
+  quotations: false,
+  expenses: true,
+  approvals: false,
+  reports: false,
+};
 
 const userSchema = new mongoose.Schema(
   {
@@ -35,6 +71,33 @@ const userSchema = new mongoose.Schema(
       enum: USER_ROLES,
       default: 'Developer',
       index: true,
+    },
+    companyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Company',
+      default: null,
+      index: true,
+    },
+    permissions: {
+      jobs: { type: Boolean, default: false },
+      employees: { type: Boolean, default: false },
+      attendance: { type: Boolean, default: false },
+      salary: { type: Boolean, default: false },
+      payroll: { type: Boolean, default: false },
+      quotations: { type: Boolean, default: false },
+      expenses: { type: Boolean, default: true },
+      approvals: { type: Boolean, default: false },
+      reports: { type: Boolean, default: false },
+    },
+    monthlySalary: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    phone: {
+      type: String,
+      trim: true,
+      default: '',
     },
     profileImage: {
       type: String,
@@ -88,4 +151,7 @@ userSchema.methods.comparePassword = async function comparePassword(candidatePas
 module.exports = {
   User: mongoose.model('User', userSchema),
   USER_ROLES,
+  PERMISSION_KEYS,
+  DEFAULT_ADMIN_PERMISSIONS,
+  DEFAULT_DEVELOPER_PERMISSIONS,
 };

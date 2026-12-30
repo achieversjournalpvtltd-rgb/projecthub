@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -16,6 +16,13 @@ import {
   X,
   CheckCheck,
   Layers,
+  Building2,
+  Clock,
+  Wallet,
+  ClipboardCheck,
+  UserCheck,
+  Trash2,
+  History,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -23,18 +30,16 @@ import { useSocket } from '../context/SocketContext';
 import { formatDateTime } from '../utils/formatters';
 import VoiceWidget from '../components/VoiceWidget';
 
-const NAV_ITEMS = [
-  { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
-  { label: 'Projects', to: '/projects', icon: FolderKanban },
-  { label: 'Tasks', to: '/tasks', icon: CheckSquare },
-  { label: 'Expenses & Budgets', to: '/expenses', icon: Receipt },
-  { label: 'Quotations', to: '/quotations', icon: FileSpreadsheet },
-  { label: 'Employees', to: '/team', icon: Users },
-  { label: 'Settings', to: '/settings', icon: Settings },
-];
-
 export default function DashboardLayout() {
-  const { user, logout } = useAuth();
+  const {
+    user,
+    logout,
+    companies,
+    activeCompanyId,
+    currentCompany,
+    switchCompany,
+    hasPermission,
+  } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useSocket();
   const navigate = useNavigate();
@@ -42,64 +47,154 @@ export default function DashboardLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
 
+  const isSuperAdmin = user?.role === 'Super Admin';
+  const isAdminOrSuper = user?.role === 'Super Admin' || user?.role === 'Admin';
+  const mods = currentCompany?.enabledModules || {};
+  const isModEnabled = (key) => (mods[key] === undefined ? true : Boolean(mods[key]));
+
+  const navGroups = useMemo(() => {
+    const groups = [];
+
+    if (isSuperAdmin) {
+      groups.push({
+        label: 'PLATFORM',
+        items: [{ label: 'Companies', to: '/super-admin/companies', icon: Building2 }],
+      });
+    }
+
+    const opsItems = [
+      { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
+      isModEnabled('projects') && { label: 'Projects & Jobs', to: '/projects', icon: FolderKanban },
+      isModEnabled('tasks') && { label: 'Tasks & Board', to: '/tasks', icon: CheckSquare },
+      isModEnabled('customers') && isAdminOrSuper && { label: 'Customers', to: '/customers', icon: UserCheck },
+    ].filter(Boolean);
+    if (opsItems.length) groups.push({ label: 'OPERATIONS', items: opsItems });
+
+    const workforceItems = [
+      { label: 'Employees', to: '/team', icon: Users },
+      isModEnabled('attendance') && { label: 'Attendance', to: '/attendance', icon: Clock },
+      isModEnabled('payroll') && { label: 'Payroll', to: '/payroll', icon: Wallet },
+    ].filter(Boolean);
+    if (workforceItems.length) groups.push({ label: 'WORKFORCE', items: workforceItems });
+
+    const financeItems = [
+      isModEnabled('expenses') && { label: 'Expenses', to: '/expenses', icon: Receipt },
+      isModEnabled('quotations') && { label: 'Quotations', to: '/quotations', icon: FileSpreadsheet },
+    ].filter(Boolean);
+    if (financeItems.length) groups.push({ label: 'FINANCE & DOCS', items: financeItems });
+
+    const controlItems = [
+      isModEnabled('approvals') && (isAdminOrSuper || hasPermission('approvals')) && {
+        label: 'Approvals',
+        to: '/approvals',
+        icon: ClipboardCheck,
+      },
+      isAdminOrSuper && { label: 'Activity Logs', to: '/activity', icon: History },
+      isModEnabled('recycleBin') && isAdminOrSuper && { label: 'Recycle Bin', to: '/recycle-bin', icon: Trash2 },
+      { label: 'Policies & Settings', to: '/settings', icon: Settings },
+    ].filter(Boolean);
+    if (controlItems.length) groups.push({ label: 'BUSINESS CONTROL', items: controlItems });
+
+    return groups;
+  }, [isSuperAdmin, isAdminOrSuper, currentCompany, user]);
+
   const handleLogout = () => {
     logout();
     navigate('/login');
   };
 
+  const handleCompanyChange = (e) => {
+    switchCompany(e.target.value);
+    // Soft reload current view data by navigating to current path or reloading
+    window.dispatchEvent(new CustomEvent('projecthub:company-switched', { detail: e.target.value }));
+  };
+
   const renderNavLinks = (onClick) => (
-    <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-      {NAV_ITEMS.map((item) => {
-        const Icon = item.icon;
-        return (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            onClick={onClick}
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                isActive
-                  ? 'bg-slate-900 text-white dark:bg-indigo-600'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-              }`
-            }
-          >
-            <Icon className="w-4 h-4 shrink-0" />
-            <span>{item.label}</span>
-          </NavLink>
-        );
-      })}
+    <nav className="flex-1 px-3 py-3 space-y-4 overflow-y-auto">
+      {navGroups.map((group) => (
+        <div key={group.label}>
+          <p className="px-3 mb-1.5 text-[10px] font-bold tracking-wider text-blue-200/60 uppercase">
+            {group.label}
+          </p>
+          <div className="space-y-0.5">
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={onClick}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${
+                      isActive
+                        ? 'bg-white/15 text-white shadow-sm'
+                        : 'text-blue-100/80 hover:bg-white/10 hover:text-white'
+                    }`
+                  }
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </NavLink>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </nav>
   );
 
+  const brandName = currentCompany?.name || 'ProjectHub';
+  const brandSubtitle = currentCompany?.industryType || (isSuperAdmin ? 'Platform Command' : 'Company Workspace');
+
   return (
-    <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800">
-        <div className="h-16 px-5 flex items-center gap-3 border-b border-slate-200 dark:border-slate-800">
-          <div className="w-8 h-8 rounded-lg bg-slate-900 dark:bg-indigo-600 flex items-center justify-center text-white">
-            <Layers className="w-4 h-4" />
+    <div className="min-h-screen flex bg-[#f3f6fb] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      {/* Desktop Navy Sidebar (PrintFlow-inspired) */}
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-[#163b76] dark:bg-slate-900 text-white border-r border-[#123264] dark:border-slate-800">
+        <div className="h-16 px-4 flex items-center gap-3 border-b border-white/10">
+          <div className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center text-white shrink-0">
+            <Layers className="w-5 h-5" />
           </div>
-          <div>
-            <h1 className="font-bold text-sm tracking-tight text-slate-900 dark:text-white leading-tight">
-              ProjectHub
+          <div className="min-w-0">
+            <h1 className="font-bold text-sm tracking-tight text-white truncate leading-tight">
+              {brandName}
             </h1>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">Workspace</p>
+            <p className="text-[11px] text-blue-200/80 truncate">{brandSubtitle}</p>
           </div>
         </div>
 
+        {/* Super Admin Workspace Switcher */}
+        {isSuperAdmin && (
+          <div className="px-3 pt-3 pb-2 border-b border-white/10">
+            <label className="block text-[10px] font-semibold uppercase tracking-wider text-blue-200/70 mb-1 px-1">
+              Active Workspace
+            </label>
+            <select
+              value={activeCompanyId}
+              onChange={handleCompanyChange}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 text-xs text-white focus:outline-none focus:ring-2 focus:ring-white/30"
+            >
+              <option value="all" className="text-slate-900">All Companies (Global)</option>
+              {companies.map((c) => (
+                <option key={c._id} value={c._id} className="text-slate-900">
+                  {c.name} ({c.industryType})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         {renderNavLinks(undefined)}
 
-        <div className="p-3 border-t border-slate-200 dark:border-slate-800">
-          <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <div className="p-3 border-t border-white/10">
+          <div className="p-2.5 rounded-lg bg-white/10 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-xs font-semibold truncate text-slate-900 dark:text-white">{user?.name}</p>
-              <p className="text-[11px] text-slate-500 dark:text-indigo-400 font-medium">{user?.role}</p>
+              <p className="text-xs font-semibold truncate text-white">{user?.name}</p>
+              <p className="text-[11px] text-blue-200 font-medium truncate">{user?.role}</p>
             </div>
             <button
               type="button"
               onClick={handleLogout}
-              className="p-1.5 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
+              className="p-1.5 rounded-md text-blue-100 hover:text-white hover:bg-rose-500/40 transition-colors"
               title="Sign out"
             >
               <LogOut className="w-4 h-4" />
@@ -115,28 +210,28 @@ export default function DashboardLayout() {
             className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 w-64 max-w-[85vw] flex flex-col bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 h-full">
-            <div className="h-16 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-slate-900 dark:bg-indigo-600 flex items-center justify-center text-white">
+          <aside className="relative z-10 w-64 max-w-[85vw] flex flex-col bg-[#163b76] dark:bg-slate-900 text-white h-full">
+            <div className="h-16 px-4 flex items-center justify-between border-b border-white/10">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center text-white">
                   <Layers className="w-4 h-4" />
                 </div>
-                <span className="font-bold text-sm">ProjectHub</span>
+                <span className="font-bold text-sm truncate">{brandName}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1.5 rounded-lg hover:bg-white/10"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             {renderNavLinks(() => setMobileMenuOpen(false))}
-            <div className="p-3 border-t border-slate-200 dark:border-slate-800">
+            <div className="p-3 border-t border-white/10">
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 font-medium text-sm"
+                className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-rose-500/20 text-rose-100 font-medium text-sm"
               >
                 <LogOut className="w-4 h-4" />
                 Sign Out
@@ -147,9 +242,9 @@ export default function DashboardLayout() {
       )}
 
       {/* Main Content Shell */}
-      <div className="flex-1 lg:pl-60 flex flex-col min-w-0">
+      <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
         <header className="sticky top-0 z-30 h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -158,11 +253,16 @@ export default function DashboardLayout() {
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="hidden sm:block">
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Signed in as{' '}
-                <span className="font-semibold text-slate-900 dark:text-white">{user?.name}</span>
-              </p>
+            <div className="hidden sm:flex items-center gap-2 min-w-0">
+              <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                Workspace:{' '}
+                <strong className="text-slate-900 dark:text-white">{brandName}</strong>
+              </span>
+              {currentCompany?.industryType && (
+                <span className="px-2 py-0.5 text-[11px] font-medium rounded-full bg-blue-50 text-[#163b76] dark:bg-indigo-500/20 dark:text-indigo-300 border border-blue-200 dark:border-indigo-500/30">
+                  {currentCompany.industryType}
+                </span>
+              )}
             </div>
           </div>
 
@@ -197,14 +297,14 @@ export default function DashboardLayout() {
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 card-surface shadow-xl z-50 overflow-hidden">
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 card-surface shadow-xl z-50 overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl">
                   <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                     <span className="font-semibold text-sm">Notifications</span>
                     {unreadCount > 0 && (
                       <button
                         type="button"
                         onClick={markAllAsRead}
-                        className="text-xs text-slate-700 dark:text-indigo-400 hover:underline flex items-center gap-1"
+                        className="text-xs text-[#163b76] dark:text-indigo-400 hover:underline flex items-center gap-1"
                       >
                         <CheckCheck className="w-3.5 h-3.5" />
                         Mark all read
@@ -221,13 +321,13 @@ export default function DashboardLayout() {
                           type="button"
                           onClick={() => !n.isRead && markAsRead(n._id)}
                           className={`w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors ${
-                            !n.isRead ? 'bg-slate-50 dark:bg-indigo-500/5' : ''
+                            !n.isRead ? 'bg-blue-50/50 dark:bg-indigo-500/5' : ''
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <p className="text-xs font-semibold">{n.title}</p>
                             {!n.isRead && (
-                              <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-indigo-500 mt-1 shrink-0" />
+                              <span className="w-2 h-2 rounded-full bg-[#163b76] dark:bg-indigo-500 mt-1 shrink-0" />
                             )}
                           </div>
                           <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{n.message}</p>
@@ -241,10 +341,10 @@ export default function DashboardLayout() {
             </div>
 
             <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-800">
-              <div className="w-8 h-8 rounded-full bg-slate-900 dark:bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">
+              <div className="w-8 h-8 rounded-full bg-[#163b76] dark:bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">
                 {user?.name?.charAt(0)?.toUpperCase()}
               </div>
-              <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-slate-800 text-[#163b76] dark:text-slate-300 border border-blue-200 dark:border-slate-700">
                 {user?.role}
               </span>
             </div>

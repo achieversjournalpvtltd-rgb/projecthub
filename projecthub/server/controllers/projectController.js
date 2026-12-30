@@ -1,4 +1,5 @@
 const { Project, buildDefaultStages } = require('../models/Project');
+const { Company } = require('../models/Company');
 const { Task } = require('../models/Task');
 const Repository = require('../models/Repository');
 const Document = require('../models/Document');
@@ -34,7 +35,7 @@ async function getProjects(req, res, next) {
       limit = 50,
     } = req.query;
 
-    const baseFilter = getAuthorizedProjectFilter(req.user);
+    const baseFilter = getAuthorizedProjectFilter(req.user, req.activeCompanyId);
     const andClauses = [baseFilter];
 
     if (search.trim()) {
@@ -116,8 +117,17 @@ async function createProject(req, res, next) {
       : [];
 
     const uniqueMembers = [...new Set([...(Array.isArray(teamMembers) ? teamMembers : []), managerId.toString()])];
+    const targetCompanyId = req.body.companyId || req.activeCompanyId || req.user.companyId || null;
+    let customStageNames = null;
+    if (targetCompanyId) {
+      const company = await Company.findById(targetCompanyId).select('workflowStages');
+      if (company && Array.isArray(company.workflowStages) && company.workflowStages.length > 0) {
+        customStageNames = company.workflowStages;
+      }
+    }
 
     const project = await Project.create({
+      companyId: targetCompanyId,
       name: name.trim(),
       description: description.trim(),
       objectives: objectives || '',
@@ -143,7 +153,7 @@ async function createProject(req, res, next) {
         source: quotation?.source || 'Manual',
         notes: quotation?.notes || '',
       },
-      stages: buildDefaultStages(startDate, expectedEndDate, managerId),
+      stages: buildDefaultStages(startDate, expectedEndDate, managerId, customStageNames),
       createdBy: req.user._id,
     });
 
@@ -451,20 +461,21 @@ async function deleteProject(req, res, next) {
       return res.status(404).json({ message: 'Project not found.' });
     }
 
-    await Promise.all([
-      Task.deleteMany({ projectId: project._id }),
-      Repository.deleteMany({ projectId: project._id }),
-      Document.deleteMany({ projectId: project._id }),
-      project.deleteOne(),
-    ]);
+    // Soft-delete into Recycle Bin (preserving history)
+    project.isDeleted = true;
+    project.deletedAt = new Date();
+    project.deletedBy = req.user._id;
+    project.cancellationReason = (req.body?.reason || req.query?.reason || '').trim();
+    await project.save();
 
     await logActivity({
       user: req.user,
+      projectId: project._id,
       action: 'project_deleted',
-      description: `Deleted project "${project.name}" (${project.projectId})`,
+      description: `Moved project "${project.name}" (${project.projectId}) to Recycle Bin`,
     });
 
-    return res.json({ message: `Project "${project.name}" deleted successfully.` });
+    return res.json({ message: `Project "${project.name}" moved to Recycle Bin.` });
   } catch (err) {
     next(err);
   }

@@ -28,6 +28,16 @@ async function protect(req, res, next) {
     }
 
     req.user = user;
+    // Active tenant scope: Super Admin can switch via x-company-id header; everyone else is pinned to their companyId
+    const headerCompanyId = req.headers['x-company-id'];
+    if (user.role === 'Super Admin') {
+      req.activeCompanyId =
+        headerCompanyId && headerCompanyId !== 'all' && headerCompanyId !== 'null'
+          ? headerCompanyId
+          : user.companyId || null;
+    } else {
+      req.activeCompanyId = user.companyId || null;
+    }
     next();
   } catch (err) {
     return res.status(401).json({ message: 'Not authorized: invalid or expired token.' });
@@ -36,25 +46,59 @@ async function protect(req, res, next) {
 
 /**
  * Role-based access control middleware.
+ * Super Admin always passes Admin-level checks as platform owner.
  */
 function authorize(...roles) {
   return (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.role)) {
-      return res.status(403).json({
-        message: `Forbidden: requires one of the following roles: ${roles.join(', ')}.`,
-      });
+    if (!req.user) {
+      return res.status(401).json({ message: 'Not authorized.' });
     }
-    next();
+    if (req.user.role === 'Super Admin' || roles.includes(req.user.role)) {
+      return next();
+    }
+    return res.status(403).json({
+      message: `Forbidden: requires one of the following roles: ${roles.join(', ')}.`,
+    });
+  };
+}
+
+/**
+ * Check whether user has a specific granular permission flag.
+ */
+function hasPermission(user, permKey) {
+  if (!user) return false;
+  if (user.role === 'Super Admin' || user.role === 'Admin') return true;
+  return Boolean(user.permissions && user.permissions[permKey]);
+}
+
+function authorizePermission(permKey) {
+  return (req, res, next) => {
+    if (hasPermission(req.user, permKey)) return next();
+    return res.status(403).json({
+      message: `Forbidden: missing '${permKey}' permission.`,
+    });
   };
 }
 
 /**
  * MongoDB filter scoping projects visible to the authenticated user.
  */
-function getAuthorizedProjectFilter(user) {
+function getAuthorizedProjectFilter(user, activeCompanyId = null, includeDeleted = false) {
   if (!user) return { _id: null };
-  if (user.role === 'Admin') return {};
+  const base = includeDeleted ? {} : { isDeleted: { $ne: true } };
+
+  if (user.role === 'Super Admin') {
+    if (activeCompanyId) base.companyId = activeCompanyId;
+    return base;
+  }
+
+  if (user.companyId) {
+    base.companyId = user.companyId;
+  }
+
+  if (user.role === 'Admin') return base;
   return {
+    ...base,
     $or: [
       { projectManager: user._id },
       { teamMembers: user._id },
@@ -68,6 +112,10 @@ function getAuthorizedProjectFilter(user) {
  */
 function canAccessProject(user, project) {
   if (!user || !project) return false;
+  if (user.role === 'Super Admin') return true;
+  if (user.companyId && project.companyId && user.companyId.toString() !== project.companyId.toString()) {
+    return false;
+  }
   if (user.role === 'Admin') return true;
   const uid = user._id.toString();
   const pmId = project.projectManager?._id
@@ -87,6 +135,10 @@ function canAccessProject(user, project) {
  */
 function canManageProject(user, project) {
   if (!user || !project) return false;
+  if (user.role === 'Super Admin') return true;
+  if (user.companyId && project.companyId && user.companyId.toString() !== project.companyId.toString()) {
+    return false;
+  }
   return user.role === 'Admin';
 }
 
@@ -94,6 +146,8 @@ module.exports = {
   getJwtSecret,
   protect,
   authorize,
+  hasPermission,
+  authorizePermission,
   getAuthorizedProjectFilter,
   canAccessProject,
   canManageProject,

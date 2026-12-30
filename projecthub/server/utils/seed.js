@@ -1,7 +1,8 @@
 const path = require('path');
 const dotenv = require('dotenv');
 const connectDB = require('../config/db');
-const { User } = require('../models/User');
+const { User, DEFAULT_ADMIN_PERMISSIONS } = require('../models/User');
+const { Company } = require('../models/Company');
 const { Project } = require('../models/Project');
 const { Task } = require('../models/Task');
 const Repository = require('../models/Repository');
@@ -18,12 +19,21 @@ const INITIAL_ADMIN_PASSWORD = 'as123';
 async function seedDatabase(force = false) {
   const existingUsers = await User.countDocuments();
   if (existingUsers > 0 && !force) {
+    // Ensure primary owner account is elevated to Super Admin without altering password or data
+    const owner = await User.findOne({ email: ADMIN_EMAIL });
+    if (owner && owner.role === 'Admin') {
+      owner.role = 'Super Admin';
+      owner.jobTitle = 'Super Administrator';
+      owner.permissions = { ...DEFAULT_ADMIN_PERMISSIONS };
+      await owner.save();
+    }
     return { seeded: false, message: 'Database already initialized.' };
   }
 
   if (force) {
     await Promise.all([
       User.deleteMany({}),
+      Company.deleteMany({}),
       Project.deleteMany({}),
       Task.deleteMany({}),
       Repository.deleteMany({}),
@@ -46,18 +56,19 @@ async function seedDatabase(force = false) {
   });
 
   await User.create({
-    name: 'Administrator',
+    name: 'Super Administrator',
     email: ADMIN_EMAIL,
     password: INITIAL_ADMIN_PASSWORD,
-    role: 'Admin',
-    jobTitle: 'Administrator',
-    department: 'Management',
+    role: 'Super Admin',
+    jobTitle: 'Super Administrator',
+    department: 'Platform Management',
+    permissions: { ...DEFAULT_ADMIN_PERMISSIONS },
     mustChangePassword: true,
   });
 
   return {
     seeded: true,
-    message: `Initialized clean ProjectHub workspace with Admin account (${ADMIN_EMAIL}).`,
+    message: `Initialized clean ProjectHub Platform with Super Admin account (${ADMIN_EMAIL}).`,
   };
 }
 

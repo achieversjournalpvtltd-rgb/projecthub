@@ -27,7 +27,7 @@ export default function ProtectedRoute({ children, allowedRoles, allowPasswordCh
     return <Navigate to="/dashboard" replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
+  if (allowedRoles && user.role !== 'Super Admin' && !allowedRoles.includes(user.role)) {
     return <Navigate to="/dashboard" replace />;
   }
 

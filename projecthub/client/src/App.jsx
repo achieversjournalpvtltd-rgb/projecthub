@@ -20,6 +20,13 @@ import CreateQuotationPage from './pages/CreateQuotationPage';
 import CodeRepositoryPage from './pages/CodeRepositoryPage';
 import TeamPage from './pages/TeamPage';
 import SettingsPage from './pages/SettingsPage';
+import SuperAdminCompaniesPage from './pages/SuperAdminCompaniesPage';
+import AttendancePage from './pages/AttendancePage';
+import PayrollPage from './pages/PayrollPage';
+import ApprovalsPage from './pages/ApprovalsPage';
+import CustomersPage from './pages/CustomersPage';
+import RecycleBinPage from './pages/RecycleBinPage';
+import ActivityPage from './pages/ActivityPage';
 
 export default function App() {
   return (
@@ -65,6 +72,20 @@ export default function App() {
                 <Route path="/repository" element={<CodeRepositoryPage />} />
                 <Route path="/repository/:projectId" element={<CodeRepositoryPage />} />
                 <Route path="/team" element={<TeamPage />} />
+                <Route path="/attendance" element={<AttendancePage />} />
+                <Route path="/payroll" element={<PayrollPage />} />
+                <Route path="/approvals" element={<ApprovalsPage />} />
+                <Route path="/customers" element={<CustomersPage />} />
+                <Route path="/recycle-bin" element={<RecycleBinPage />} />
+                <Route path="/activity" element={<ActivityPage />} />
+                <Route
+                  path="/super-admin/companies"
+                  element={
+                    <ProtectedRoute allowedRoles={['Super Admin']}>
+                      <SuperAdminCompaniesPage />
+                    </ProtectedRoute>
+                  }
+                />
                 <Route path="/settings" element={<SettingsPage />} />
               </Route>
 

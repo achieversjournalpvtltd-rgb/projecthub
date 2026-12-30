@@ -57,6 +57,12 @@ const projectSchema = new mongoose.Schema(
       index: true,
       trim: true,
     },
+    companyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Company',
+      default: null,
+      index: true,
+    },
     name: {
       type: String,
       required: [true, 'Project name is required'],
@@ -164,6 +170,25 @@ const projectSchema = new mongoose.Schema(
       ref: 'User',
       default: null,
     },
+    isDeleted: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
+    deletedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    cancellationReason: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     createdAt: {
       type: Date,
       default: Date.now,
@@ -179,13 +204,14 @@ const projectSchema = new mongoose.Schema(
 projectSchema.index({ teamMembers: 1 });
 projectSchema.index({ expectedEndDate: 1 });
 
-function buildDefaultStages(startDate, expectedEndDate, defaultAssignee = null) {
+function buildDefaultStages(startDate, expectedEndDate, defaultAssignee = null, stageNames = null) {
+  const names = Array.isArray(stageNames) && stageNames.length > 0 ? stageNames : LIFECYCLE_STAGE_NAMES;
   const start = startDate ? new Date(startDate).getTime() : Date.now();
   const end = expectedEndDate ? new Date(expectedEndDate).getTime() : start + 30 * 86400000;
-  const span = Math.max(end - start, 10 * 86400000);
-  const step = span / LIFECYCLE_STAGE_NAMES.length;
+  const span = Math.max(end - start, names.length * 86400000);
+  const step = span / names.length;
 
-  return LIFECYCLE_STAGE_NAMES.map((name, idx) => ({
+  return names.map((name, idx) => ({
     order: idx + 1,
     name,
     status: idx === 0 ? 'In Progress' : 'Not Started',
