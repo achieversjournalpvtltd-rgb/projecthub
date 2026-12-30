@@ -27,6 +27,9 @@ import ApprovalsPage from './pages/ApprovalsPage';
 import CustomersPage from './pages/CustomersPage';
 import RecycleBinPage from './pages/RecycleBinPage';
 import ActivityPage from './pages/ActivityPage';
+import WorkflowManagementPage from './pages/WorkflowManagementPage';
+import SuperAdminProjectsPage from './pages/SuperAdminProjectsPage';
+import AttendanceSettingsPage from './pages/AttendanceSettingsPage';
 
 export default function App() {
   return (
@@ -73,11 +76,28 @@ export default function App() {
                 <Route path="/repository/:projectId" element={<CodeRepositoryPage />} />
                 <Route path="/team" element={<TeamPage />} />
                 <Route path="/attendance" element={<AttendancePage />} />
+                <Route
+                  path="/attendance/settings"
+                  element={
+                    <ProtectedRoute allowedRoles={['Admin', 'Super Admin']}>
+                      <AttendanceSettingsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="/workflow" element={<WorkflowManagementPage />} />
                 <Route path="/payroll" element={<PayrollPage />} />
                 <Route path="/approvals" element={<ApprovalsPage />} />
                 <Route path="/customers" element={<CustomersPage />} />
                 <Route path="/recycle-bin" element={<RecycleBinPage />} />
                 <Route path="/activity" element={<ActivityPage />} />
+                <Route
+                  path="/super-admin/projects"
+                  element={
+                    <ProtectedRoute allowedRoles={['Super Admin']}>
+                      <SuperAdminProjectsPage />
+                    </ProtectedRoute>
+                  }
+                />
                 <Route
                   path="/super-admin/companies"
                   element={

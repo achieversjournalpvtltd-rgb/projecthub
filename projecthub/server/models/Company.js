@@ -150,10 +150,30 @@ const companySchema = new mongoose.Schema(
       type: [String],
       default: () => [...DEFAULT_WORKFLOW_BY_INDUSTRY['IT & Software']],
     },
+    workflowDetails: {
+      type: [
+        {
+          order: { type: Number, required: true },
+          name: { type: String, required: true, trim: true },
+          description: { type: String, trim: true, default: '' },
+          color: { type: String, trim: true, default: '#163b76' },
+        },
+      ],
+      default: [],
+    },
     policies: {
-      shiftStart: { type: String, default: '09:30' },
-      shiftEnd: { type: String, default: '18:30' },
-      graceMinutes: { type: Number, default: 15, min: 0 },
+      shiftStart: { type: String, default: '09:00' },
+      shiftEnd: { type: String, default: '18:00' },
+      graceMinutes: { type: Number, default: 10, min: 0 },
+      workplaceLabel: { type: String, trim: true, default: '' },
+      workplaceLat: { type: Number, default: null },
+      workplaceLng: { type: Number, default: null },
+      permittedRadiusMeters: { type: Number, default: 200, min: 10, max: 50000 },
+      outsideRadiusAction: {
+        type: String,
+        enum: ['reject', 'flag'],
+        default: 'flag',
+      },
       payrollDivisor: { type: Number, default: 30, min: 1, max: 31 },
       overtimeHourlyRate: { type: Number, default: 0, min: 0 },
       escalationDays: { type: Number, default: 2, min: 0 },

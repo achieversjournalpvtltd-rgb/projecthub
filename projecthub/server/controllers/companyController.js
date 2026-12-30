@@ -241,6 +241,253 @@ async function deleteCompany(req, res, next) {
   }
 }
 
+async function getWorkflow(req, res, next) {
+  try {
+    const targetId = req.params.id || req.activeCompanyId || req.user.companyId;
+    if (!targetId) {
+      return res.json({
+        companyId: null,
+        companyName: 'Global Default',
+        stages: (DEFAULT_WORKFLOW_BY_INDUSTRY['IT & Software'] || []).map((name, idx) => ({
+          order: idx + 1,
+          name,
+          description: '',
+          color: '#163b76',
+        })),
+      });
+    }
+
+    if (req.user.role !== 'Super Admin' && req.user.companyId?.toString() !== targetId.toString()) {
+      return res.status(403).json({ message: 'Forbidden: cannot view another company workflow.' });
+    }
+
+    const company = await Company.findById(targetId).select('name industryType workflowStages workflowDetails');
+    if (!company) return res.status(404).json({ message: 'Company not found.' });
+
+    const stages =
+      Array.isArray(company.workflowDetails) && company.workflowDetails.length > 0
+        ? [...company.workflowDetails].sort((a, b) => a.order - b.order)
+        : (company.workflowStages || []).map((name, idx) => ({
+            order: idx + 1,
+            name,
+            description: '',
+            color: '#163b76',
+          }));
+
+    return res.json({
+      companyId: company._id,
+      companyName: company.name,
+      industryType: company.industryType,
+      stages,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function updateWorkflow(req, res, next) {
+  try {
+    const targetId = req.params.id || req.activeCompanyId || req.user.companyId;
+    if (!targetId) {
+      return res.status(400).json({ message: 'Please select a company workspace first.' });
+    }
+
+    if (req.user.role !== 'Super Admin' && req.user.companyId?.toString() !== targetId.toString()) {
+      return res.status(403).json({ message: 'Forbidden: cannot modify another company workflow.' });
+    }
+
+    const company = await Company.findById(targetId);
+    if (!company) return res.status(404).json({ message: 'Company not found.' });
+
+    const rawStages = Array.isArray(req.body.stages) ? req.body.stages : [];
+    const cleaned = rawStages
+      .map((s, idx) => ({
+        order: idx + 1,
+        name: String(s.name || '').trim(),
+        description: String(s.description || '').trim(),
+        color: String(s.color || '#163b76').trim(),
+      }))
+      .filter((s) => s.name.length > 0);
+
+    if (cleaned.length === 0) {
+      return res.status(400).json({ message: 'Workflow must have at least one stage.' });
+    }
+
+    company.workflowDetails = cleaned;
+    company.workflowStages = cleaned.map((s) => s.name);
+    await company.save();
+
+    await logActivity({
+      user: req.user,
+      action: 'project_updated',
+      description: `Updated workflow stages (${cleaned.length}) for company "${company.name}"`,
+    });
+
+    return res.json({
+      message: 'Company workflow saved successfully.',
+      companyId: company._id,
+      stages: company.workflowDetails,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function getGroupedProjects(req, res, next) {
+  try {
+    const { search = '', status = '', sortBy = 'name', sortDir = 'asc' } = req.query;
+    const companies = await Company.find({}).select('name industryType status brandColor').sort({ name: 1 });
+    const projFilter = { isDeleted: { $ne: true } };
+    if (status) projFilter.status = status;
+
+    const allProjects = await Project.find(projFilter)
+      .populate('projectManager', 'name email role')
+      .populate('teamMembers', 'name email role')
+      .sort({ createdAt: -1 });
+
+    const q = search.trim().toLowerCase();
+    const matchesSearch = (p) => {
+      if (!q) return true;
+      return (
+        p.name?.toLowerCase().includes(q) ||
+        p.projectId?.toLowerCase().includes(q) ||
+        p.projectManager?.name?.toLowerCase().includes(q) ||
+        (p.teamMembers || []).some((m) => m.name?.toLowerCase().includes(q))
+      );
+    };
+
+    const sortProjects = (list) =>
+      [...list].sort((a, b) => {
+        const av = a[sortBy] ?? '';
+        const bv = b[sortBy] ?? '';
+        if (sortBy === 'progress') {
+          return sortDir === 'asc' ? Number(av) - Number(bv) : Number(bv) - Number(av);
+        }
+        if (sortBy === 'expectedEndDate') {
+          return sortDir === 'asc'
+            ? new Date(av || 0) - new Date(bv || 0)
+            : new Date(bv || 0) - new Date(av || 0);
+        }
+        return sortDir === 'asc'
+          ? String(av).localeCompare(String(bv))
+          : String(bv).localeCompare(String(av));
+      });
+
+    const groups = companies.map((c) => {
+      const companyProjects = sortProjects(
+        allProjects.filter((p) => p.companyId && p.companyId.toString() === c._id.toString() && matchesSearch(p))
+      );
+      return {
+        companyId: c._id,
+        companyName: c.name,
+        industryType: c.industryType,
+        status: c.status,
+        brandColor: c.brandColor || '#163b76',
+        projectCount: companyProjects.length,
+        activeCount: companyProjects.filter((p) => p.status !== 'Completed').length,
+        completedCount: companyProjects.filter((p) => p.status === 'Completed').length,
+        projects: companyProjects,
+      };
+    });
+
+    const unassigned = sortProjects(allProjects.filter((p) => !p.companyId && matchesSearch(p)));
+    if (unassigned.length > 0) {
+      groups.push({
+        companyId: 'unassigned',
+        companyName: 'Unassigned / Platform Projects',
+        industryType: 'General',
+        status: 'Active',
+        brandColor: '#64748b',
+        projectCount: unassigned.length,
+        activeCount: unassigned.filter((p) => p.status !== 'Completed').length,
+        completedCount: unassigned.filter((p) => p.status === 'Completed').length,
+        projects: unassigned,
+      });
+    }
+
+    return res.json({ groups, totalProjects: allProjects.length });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function getAttendanceSettings(req, res, next) {
+  try {
+    const targetId = req.params.id || req.activeCompanyId || req.user.companyId;
+    if (!targetId) {
+      return res.json({
+        companyId: null,
+        companyName: 'No Company Selected',
+        policies: {
+          shiftStart: '09:00',
+          shiftEnd: '18:00',
+          graceMinutes: 10,
+          workplaceLabel: '',
+          workplaceLat: null,
+          workplaceLng: null,
+          permittedRadiusMeters: 200,
+          outsideRadiusAction: 'flag',
+        },
+      });
+    }
+    if (req.user.role !== 'Super Admin' && req.user.companyId?.toString() !== targetId.toString()) {
+      return res.status(403).json({ message: 'Forbidden.' });
+    }
+    const company = await Company.findById(targetId).select('name policies');
+    if (!company) return res.status(404).json({ message: 'Company not found.' });
+    return res.json({ companyId: company._id, companyName: company.name, policies: company.policies });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function updateAttendanceSettings(req, res, next) {
+  try {
+    const targetId = req.params.id || req.activeCompanyId || req.user.companyId;
+    if (!targetId) {
+      return res.status(400).json({ message: 'Please select a company workspace first.' });
+    }
+    if (req.user.role !== 'Super Admin' && req.user.companyId?.toString() !== targetId.toString()) {
+      return res.status(403).json({ message: 'Forbidden: cannot modify another company settings.' });
+    }
+    const company = await Company.findById(targetId);
+    if (!company) return res.status(404).json({ message: 'Company not found.' });
+
+    const {
+      shiftStart,
+      shiftEnd,
+      graceMinutes,
+      workplaceLabel,
+      workplaceLat,
+      workplaceLng,
+      permittedRadiusMeters,
+      outsideRadiusAction,
+    } = req.body;
+
+    const current = company.policies ? company.policies.toObject() : {};
+    company.policies = {
+      ...current,
+      ...(shiftStart !== undefined ? { shiftStart: String(shiftStart).trim() } : {}),
+      ...(shiftEnd !== undefined ? { shiftEnd: String(shiftEnd).trim() } : {}),
+      ...(graceMinutes !== undefined ? { graceMinutes: Math.max(0, Number(graceMinutes) || 0) } : {}),
+      ...(workplaceLabel !== undefined ? { workplaceLabel: String(workplaceLabel).trim() } : {}),
+      ...(workplaceLat !== undefined ? { workplaceLat: workplaceLat === '' || workplaceLat === null ? null : Number(workplaceLat) } : {}),
+      ...(workplaceLng !== undefined ? { workplaceLng: workplaceLng === '' || workplaceLng === null ? null : Number(workplaceLng) } : {}),
+      ...(permittedRadiusMeters !== undefined
+        ? { permittedRadiusMeters: Math.max(10, Math.min(50000, Number(permittedRadiusMeters) || 200)) }
+        : {}),
+      ...(outsideRadiusAction && ['reject', 'flag'].includes(outsideRadiusAction)
+        ? { outsideRadiusAction }
+        : {}),
+    };
+
+    await company.save();
+    return res.json({ message: 'Attendance settings saved.', policies: company.policies });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   getIndustryTemplates,
   getCompanies,
@@ -248,4 +495,9 @@ module.exports = {
   createCompany,
   updateCompany,
   deleteCompany,
+  getWorkflow,
+  updateWorkflow,
+  getGroupedProjects,
+  getAttendanceSettings,
+  updateAttendanceSettings,
 };

@@ -23,6 +23,8 @@ import {
   UserCheck,
   Trash2,
   History,
+  GitBranch,
+  FolderTree,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -58,13 +60,17 @@ export default function DashboardLayout() {
     if (isSuperAdmin) {
       groups.push({
         label: 'PLATFORM',
-        items: [{ label: 'Companies', to: '/super-admin/companies', icon: Building2 }],
+        items: [
+          { label: 'Companies', to: '/super-admin/companies', icon: Building2 },
+          { label: 'Company Projects', to: '/super-admin/projects', icon: FolderTree },
+        ],
       });
     }
 
     const opsItems = [
       { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
       isModEnabled('projects') && { label: 'Projects & Jobs', to: '/projects', icon: FolderKanban },
+      { label: 'Workflow Builder', to: '/workflow', icon: GitBranch },
       isModEnabled('tasks') && { label: 'Tasks & Board', to: '/tasks', icon: CheckSquare },
       isModEnabled('customers') && isAdminOrSuper && { label: 'Customers', to: '/customers', icon: UserCheck },
     ].filter(Boolean);

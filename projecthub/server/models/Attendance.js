@@ -14,6 +14,11 @@ const attendanceSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    employeeName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     date: {
       type: String, // YYYY-MM-DD
       required: true,
@@ -31,6 +36,54 @@ const attendanceSchema = new mongoose.Schema(
       type: Number,
       default: 0,
       min: 0,
+    },
+    selfieUrl: {
+      type: String,
+      default: '',
+    },
+    selfieStoragePath: {
+      type: String,
+      default: '',
+    },
+    gpsLatitude: {
+      type: Number,
+      default: null,
+    },
+    gpsLongitude: {
+      type: Number,
+      default: null,
+    },
+    gpsAccuracy: {
+      type: Number,
+      default: null,
+    },
+    gpsTimestamp: {
+      type: Date,
+      default: null,
+    },
+    locationDistanceMeters: {
+      type: Number,
+      default: null,
+    },
+    locationVerificationStatus: {
+      type: String,
+      enum: ['Verified', 'Outside Radius', 'Flagged', 'Not Configured'],
+      default: 'Not Configured',
+    },
+    isLate: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    lateMinutes: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    lateWarningMessage: {
+      type: String,
+      trim: true,
+      default: '',
     },
     status: {
       type: String,

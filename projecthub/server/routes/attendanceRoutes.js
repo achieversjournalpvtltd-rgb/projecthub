@@ -1,18 +1,25 @@
 const express = require('express');
 const router = express.Router();
-const { protect, authorizePermission } = require('../middleware/auth');
+const { protect, authorize, authorizePermission } = require('../middleware/auth');
+const { selfieUpload } = require('../middleware/upload');
 const {
   getAttendance,
+  getCompanyAttendanceOverview,
   checkIn,
+  getSelfie,
   checkOut,
   requestCorrection,
   reviewCorrection,
+  exportAttendanceCsv,
 } = require('../controllers/attendanceController');
 
 router.use(protect);
 
 router.get('/', getAttendance);
-router.post('/check-in', checkIn);
+router.get('/company-overview', authorize('Super Admin'), getCompanyAttendanceOverview);
+router.get('/export', authorizePermission('attendance'), exportAttendanceCsv);
+router.get('/:id/selfie', getSelfie);
+router.post('/check-in', selfieUpload.single('selfie'), checkIn);
 router.post('/check-out', checkOut);
 router.post('/correction', requestCorrection);
 router.put('/:id/correction', authorizePermission('attendance'), reviewCorrection);

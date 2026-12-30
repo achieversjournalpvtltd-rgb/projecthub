@@ -65,6 +65,13 @@ const RECEIPT_ALLOWED_EXTENSIONS = new Set([
   '.webp',
 ]);
 
+const SELFIE_ALLOWED_EXTENSIONS = new Set([
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+]);
+
 const QUOTATION_ALLOWED_EXTENSIONS = new Set([
   '.pdf',
   '.doc',
@@ -164,4 +171,5 @@ module.exports = {
   taskUpload: createUploader('tasks', TASK_ALLOWED_EXTENSIONS),
   receiptUpload: createUploader('receipts', RECEIPT_ALLOWED_EXTENSIONS),
   quotationUpload: createUploader('quotations', QUOTATION_ALLOWED_EXTENSIONS),
+  selfieUpload: createUploader('attendance', SELFIE_ALLOWED_EXTENSIONS),
 };
