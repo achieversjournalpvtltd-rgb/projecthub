@@ -261,9 +261,11 @@ async function checkIn(req, res, next) {
 
 async function getSelfie(req, res, next) {
   try {
+    const isCheckout = req.query.type === 'checkout';
     const record = await Attendance.findById(req.params.id);
-    if (!record || !record.selfieStoragePath) {
-      return res.status(404).json({ message: 'Selfie not found.' });
+    const storagePath = isCheckout ? record?.checkOutSelfieStoragePath : record?.selfieStoragePath;
+    if (!record || !storagePath) {
+      return res.status(404).json({ message: isCheckout ? 'Check-out selfie not found.' : 'Selfie not found.' });
     }
 
     const canManage =
@@ -275,7 +277,7 @@ async function getSelfie(req, res, next) {
       return res.status(403).json({ message: 'Forbidden: cannot access another employee selfie.' });
     }
 
-    const filePath = resolveSafeUploadPath(record.selfieStoragePath);
+    const filePath = resolveSafeUploadPath(storagePath);
     if (!fs.existsSync(filePath)) {
       return res.status(404).json({ message: 'Selfie file missing on server.' });
     }
@@ -290,20 +292,47 @@ async function checkOut(req, res, next) {
     const date = todayStr();
     const record = await Attendance.findOne({ userId: req.user._id, date });
     if (!record || !record.checkIn) {
+      if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
       return res.status(400).json({ message: 'Please check in first before checking out.' });
     }
     if (record.checkOut) {
+      if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
       return res.status(400).json({ message: 'You have already checked out today.' });
     }
 
+    if (!req.file) {
+      return res.status(400).json({
+        message: 'Live selfie is mandatory for check-out. Please allow camera permission and capture a photo.',
+      });
+    }
+
     const now = new Date();
+    const relativePath = path.relative(path.resolve(__dirname, '../uploads'), req.file.path).replace(/\\/g, '/');
     record.checkOut = now;
+    record.checkOutSelfieStoragePath = relativePath;
+    record.checkOutSelfieUrl = `/attendance/${record._id}/selfie?type=checkout`;
+
+    const lat = Number(req.body?.latitude);
+    const lng = Number(req.body?.longitude);
+    const acc = Number(req.body?.accuracy);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      record.checkOutGpsLatitude = lat;
+      record.checkOutGpsLongitude = lng;
+      record.checkOutGpsAccuracy = Number.isFinite(acc) ? Math.round(acc) : null;
+    }
+
     const diffMins = Math.max(0, Math.round((now.getTime() - new Date(record.checkIn).getTime()) / 60000));
     record.workMinutes = diffMins;
     if (diffMins < 240 && !record.isLate) {
       record.status = 'Half Day';
     }
     await record.save();
+
+    await logActivity({
+      user: req.user,
+      action: 'project_updated',
+      description: `Checked out with live selfie (${Math.floor(diffMins / 60)}h ${diffMins % 60}m worked)`,
+    });
 
     return res.json({ record });
   } catch (err) {

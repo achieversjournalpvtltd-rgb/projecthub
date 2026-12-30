@@ -45,6 +45,26 @@ const attendanceSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    checkOutSelfieUrl: {
+      type: String,
+      default: '',
+    },
+    checkOutSelfieStoragePath: {
+      type: String,
+      default: '',
+    },
+    checkOutGpsLatitude: {
+      type: Number,
+      default: null,
+    },
+    checkOutGpsLongitude: {
+      type: Number,
+      default: null,
+    },
+    checkOutGpsAccuracy: {
+      type: Number,
+      default: null,
+    },
     gpsLatitude: {
       type: Number,
       default: null,

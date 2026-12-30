@@ -299,9 +299,35 @@ export default function SuperAdminCompaniesPage() {
                 filtered.map((c) => (
                   <tr key={c._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                     <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
-                      {c.name}
-                      <div className="text-xs font-normal text-slate-500">
-                        {c.workflowStages?.length || 0} workflow stages
+                      <button
+                        type="button"
+                        onClick={() => handleOpenWorkspace(c)}
+                        className="text-left hover:text-[#163b76] hover:underline"
+                      >
+                        {c.name}
+                      </button>
+                      <div className="flex items-center gap-2 text-[11px] font-normal text-slate-500 mt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            switchCompany(c._id);
+                            navigate('/workflow');
+                          }}
+                          className="text-[#163b76] hover:underline"
+                        >
+                          Workflow ({c.workflowStages?.length || 0})
+                        </button>
+                        <span>•</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            switchCompany(c._id);
+                            navigate('/attendance/settings');
+                          }}
+                          className="text-[#163b76] hover:underline"
+                        >
+                          Attendance Settings
+                        </button>
                       </div>
                     </td>
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{c.industryType}</td>

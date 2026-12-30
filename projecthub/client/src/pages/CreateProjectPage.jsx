@@ -5,19 +5,21 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 export default function CreateProjectPage() {
-  const { user } = useAuth();
+  const { user, companies, activeCompanyId } = useAuth();
   const navigate = useNavigate();
 
   const [team, setTeam] = useState([]);
+  const [companyWorkflow, setCompanyWorkflow] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   const [form, setForm] = useState({
+    companyId: activeCompanyId !== 'all' ? activeCompanyId : user?.companyId || '',
     name: '',
     description: '',
     objectives: '',
     projectType: 'Project',
-    category: 'Web Application',
+    category: '',
     clientName: '',
     technologies: 'React, Node.js, Express, MongoDB',
     startDate: new Date().toISOString().split('T')[0],
@@ -35,6 +37,15 @@ export default function CreateProjectPage() {
       .then((res) => setTeam(res.data.members || []))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const cid = form.companyId || (activeCompanyId !== 'all' ? activeCompanyId : user?.companyId || '');
+    const endpoint = cid ? `/companies/${cid}/workflow` : '/companies/workflow';
+    api
+      .get(endpoint)
+      .then((res) => setCompanyWorkflow(res.data.stages || []))
+      .catch(() => setCompanyWorkflow([]));
+  }, [form.companyId, activeCompanyId, user?.companyId]);
 
   const toggleMember = (id) => {
     setForm((prev) => {
@@ -109,6 +120,33 @@ export default function CreateProjectPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {user?.role === 'Super Admin' && companies.length > 0 && (
+              <div className="md:col-span-2">
+                <label className="block text-xs font-medium mb-1.5">Company Workspace *</label>
+                <select
+                  required
+                  value={form.companyId}
+                  onChange={(e) => setForm({ ...form, companyId: e.target.value })}
+                  className="input-field"
+                >
+                  <option value="">-- Select Company --</option>
+                  {companies.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {c.name} ({c.industryType})
+                    </option>
+                  ))}
+                </select>
+                {companyWorkflow.length > 0 && (
+                  <p className="text-[11px] text-slate-500 mt-1.5">
+                    Inherited Workflow ({companyWorkflow.length} stages):{' '}
+                    <span className="font-medium text-slate-700 dark:text-slate-300">
+                      {companyWorkflow.map((s) => s.name).join(' → ')}
+                    </span>
+                  </p>
+                )}
+              </div>
+            )}
+
             <div className="md:col-span-2">
               <label className="block text-xs font-medium mb-1.5">Name *</label>
               <input
@@ -134,12 +172,13 @@ export default function CreateProjectPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium mb-1.5">Category</label>
+              <label className="block text-xs font-medium mb-1.5">Category (Manual Entry) *</label>
               <input
                 type="text"
+                required
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
-                placeholder="Web Application, Workshop, Training..."
+                placeholder="Type category manually (e.g. Web App, Printing, Workshop)..."
                 className="input-field"
               />
             </div>
@@ -278,6 +317,33 @@ export default function CreateProjectPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {user?.role === 'Super Admin' && companies.length > 0 && (
+              <div className="md:col-span-2">
+                <label className="block text-xs font-medium mb-1.5">Company Workspace *</label>
+                <select
+                  required
+                  value={form.companyId}
+                  onChange={(e) => setForm({ ...form, companyId: e.target.value })}
+                  className="input-field"
+                >
+                  <option value="">-- Select Company --</option>
+                  {companies.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {c.name} ({c.industryType})
+                    </option>
+                  ))}
+                </select>
+                {companyWorkflow.length > 0 && (
+                  <p className="text-[11px] text-slate-500 mt-1.5">
+                    Inherited Workflow ({companyWorkflow.length} stages):{' '}
+                    <span className="font-medium text-slate-700 dark:text-slate-300">
+                      {companyWorkflow.map((s) => s.name).join(' → ')}
+                    </span>
+                  </p>
+                )}
+              </div>
+            )}
+
             <div className="md:col-span-2">
               <label className="block text-xs font-medium mb-2">
                 1. Select Project Team Members *

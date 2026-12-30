@@ -20,7 +20,7 @@ router.get('/company-overview', authorize('Super Admin'), getCompanyAttendanceOv
 router.get('/export', authorizePermission('attendance'), exportAttendanceCsv);
 router.get('/:id/selfie', getSelfie);
 router.post('/check-in', selfieUpload.single('selfie'), checkIn);
-router.post('/check-out', checkOut);
+router.post('/check-out', selfieUpload.single('selfie'), checkOut);
 router.post('/correction', requestCorrection);
 router.put('/:id/correction', authorizePermission('attendance'), reviewCorrection);
 

@@ -14,14 +14,40 @@ const Settings = require('../models/Settings');
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 const ADMIN_EMAIL = 'achieversjournalpvtltd@gmail.com';
-const INITIAL_ADMIN_PASSWORD = 'as123';
+const INITIAL_ADMIN_PASSWORD = '1234567890';
+const TEMP_PASS_FLAG_KEY = 'superadmin_temp_pass_2026_12_30';
 
 async function seedDatabase(force = false) {
   const existingUsers = await User.countDocuments();
   if (existingUsers > 0 && !force) {
-    // Ensure primary owner account is elevated to Super Admin without altering password or data
-    const owner = await User.findOne({ email: ADMIN_EMAIL });
-    if (owner && owner.role === 'Admin') {
+    // One-time secure initialization/rotation for Super Admin account
+    const flag = await Settings.findOne({ key: TEMP_PASS_FLAG_KEY });
+    let owner = await User.findOne({ email: ADMIN_EMAIL });
+    if (!flag) {
+      if (!owner) {
+        owner = new User({
+          name: 'Super Administrator',
+          email: ADMIN_EMAIL,
+          password: INITIAL_ADMIN_PASSWORD,
+          role: 'Super Admin',
+          jobTitle: 'Super Administrator',
+          department: 'Platform Management',
+          permissions: { ...DEFAULT_ADMIN_PERMISSIONS },
+          mustChangePassword: true,
+        });
+      } else {
+        owner.role = 'Super Admin';
+        owner.jobTitle = 'Super Administrator';
+        owner.permissions = { ...DEFAULT_ADMIN_PERMISSIONS };
+        owner.password = INITIAL_ADMIN_PASSWORD;
+        owner.mustChangePassword = true;
+      }
+      await owner.save();
+      await Settings.create({
+        key: TEMP_PASS_FLAG_KEY,
+        platformName: 'ProjectHub',
+      });
+    } else if (owner && owner.role === 'Admin') {
       owner.role = 'Super Admin';
       owner.jobTitle = 'Super Administrator';
       owner.permissions = { ...DEFAULT_ADMIN_PERMISSIONS };

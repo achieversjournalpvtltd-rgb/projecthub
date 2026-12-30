@@ -47,8 +47,9 @@ export default function AttendancePage() {
   const [error, setError] = useState('');
   const [sortConfig, setSortConfig] = useState({ key: 'date', dir: 'desc' });
 
-  // Strict Selfie + GPS Check-In Modal
+  // Strict Selfie + GPS Modal (Check-In & Check-Out)
   const [checkInOpen, setCheckInOpen] = useState(false);
+  const [modalMode, setModalMode] = useState('checkin'); // 'checkin' | 'checkout'
   const [cameraError, setCameraError] = useState('');
   const [gpsError, setGpsError] = useState('');
   const [gpsData, setGpsData] = useState(null);
@@ -157,9 +158,10 @@ export default function AttendancePage() {
     );
   };
 
-  const openCheckInModal = () => {
+  const openCheckInModal = (mode = 'checkin') => {
     setError('');
     setMessage('');
+    setModalMode(mode);
     setSelfieBlob(null);
     setSelfiePreview('');
     setGpsData(null);
@@ -205,41 +207,46 @@ export default function AttendancePage() {
   };
 
   const submitStrictCheckIn = async () => {
-    if (!selfieBlob || !gpsData) {
+    if (modalMode === 'checkin' && (!selfieBlob || !gpsData)) {
       setError('Both a live selfie and GPS location are compulsory to check in.');
+      return;
+    }
+    if (modalMode === 'checkout' && !selfieBlob) {
+      setError('A live selfie is mandatory to check out.');
       return;
     }
     setSubmitting(true);
     setError('');
     try {
       const fd = new FormData();
-      fd.append('selfie', selfieBlob, `selfie-${Date.now()}.jpg`);
-      fd.append('latitude', String(gpsData.latitude));
-      fd.append('longitude', String(gpsData.longitude));
-      fd.append('accuracy', String(gpsData.accuracy));
+      fd.append('selfie', selfieBlob, `${modalMode}-selfie-${Date.now()}.jpg`);
+      if (gpsData) {
+        fd.append('latitude', String(gpsData.latitude));
+        fd.append('longitude', String(gpsData.longitude));
+        fd.append('accuracy', String(gpsData.accuracy));
+      }
 
-      const { data } = await api.post('/attendance/check-in', fd, {
+      const endpoint = modalMode === 'checkout' ? '/attendance/check-out' : '/attendance/check-in';
+      const { data } = await api.post(endpoint, fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
 
       closeCheckInModal();
-      setMessage(data.locationWarning ? `Checked in! ${data.locationWarning}` : 'Check-in verified and recorded with selfie & GPS.');
-      if (data.warning) setLateWarning(data.warning);
+      if (modalMode === 'checkout') {
+        setMessage('Check-out verified and recorded with live selfie.');
+      } else {
+        setMessage(
+          data.locationWarning
+            ? `Checked in! ${data.locationWarning}`
+            : 'Check-in verified and recorded with selfie & GPS.'
+        );
+        if (data.warning) setLateWarning(data.warning);
+      }
       await loadAttendance();
     } catch (err) {
-      setError(err.response?.data?.message || 'Check-in failed.');
+      setError(err.response?.data?.message || `${modalMode === 'checkout' ? 'Check-out' : 'Check-in'} failed.`);
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleCheckOut = async () => {
-    try {
-      await api.post('/attendance/check-out');
-      setMessage('Checked out successfully.');
-      await loadAttendance();
-    } catch (err) {
-      setError(err.response?.data?.message || 'Check-out failed.');
     }
   };
 
@@ -360,7 +367,7 @@ export default function AttendancePage() {
           {!myToday?.checkIn && (
             <button
               type="button"
-              onClick={openCheckInModal}
+              onClick={() => openCheckInModal('checkin')}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#163b76] hover:bg-[#123264] text-white text-sm font-medium"
             >
               <Camera className="w-4 h-4" /> Check In (Selfie + GPS)
@@ -369,10 +376,10 @@ export default function AttendancePage() {
           {myToday?.checkIn && !myToday?.checkOut && (
             <button
               type="button"
-              onClick={handleCheckOut}
+              onClick={() => openCheckInModal('checkout')}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium"
             >
-              <LogOut className="w-4 h-4" /> Check Out
+              <LogOut className="w-4 h-4" /> Check Out (Selfie)
             </button>
           )}
           <button
@@ -546,8 +553,17 @@ export default function AttendancePage() {
         </div>
       </div>
 
-      {/* Strict Live Selfie + GPS Check-In Modal */}
-      <Modal isOpen={checkInOpen} onClose={closeCheckInModal} title="Mandatory Check-In (Live Selfie + GPS)" maxWidth="max-w-lg">
+      {/* Strict Live Selfie + GPS Check-In / Check-Out Modal */}
+      <Modal
+        isOpen={checkInOpen}
+        onClose={closeCheckInModal}
+        title={
+          modalMode === 'checkout'
+            ? 'Mandatory Check-Out (Live Selfie)'
+            : 'Mandatory Check-In (Live Selfie + GPS)'
+        }
+        maxWidth="max-w-lg"
+      >
         <div className="space-y-4">
           {/* Camera Section */}
           <div className="space-y-2">
@@ -609,11 +625,15 @@ export default function AttendancePage() {
             </button>
             <button
               type="button"
-              disabled={!selfieBlob || !gpsData || submitting}
+              disabled={!selfieBlob || (modalMode === 'checkin' && !gpsData) || submitting}
               onClick={submitStrictCheckIn}
               className="px-4 py-2 rounded-lg bg-[#163b76] hover:bg-[#123264] text-white text-sm font-medium disabled:opacity-40"
             >
-              {submitting ? 'Submitting...' : 'Confirm Check-In'}
+              {submitting
+                ? 'Submitting...'
+                : modalMode === 'checkout'
+                ? 'Confirm Check-Out'
+                : 'Confirm Check-In'}
             </button>
           </div>
         </div>
@@ -623,13 +643,28 @@ export default function AttendancePage() {
       <Modal isOpen={Boolean(previewRecord)} onClose={() => setPreviewRecord(null)} title={`Attendance Evidence — ${previewRecord?.userId?.name || previewRecord?.employeeName || ''}`}>
         {previewRecord && (
           <div className="space-y-4 text-sm">
-            {previewRecord.selfieUrl && (
-              <img
-                src={buildAuthorizedDownloadUrl(previewRecord.selfieUrl)}
-                alt="Check-in selfie"
-                className="w-full max-h-72 object-cover rounded-lg border"
-              />
-            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {previewRecord.selfieUrl && (
+                <div>
+                  <p className="text-xs font-semibold text-slate-500 mb-1">Check-In Selfie</p>
+                  <img
+                    src={buildAuthorizedDownloadUrl(previewRecord.selfieUrl)}
+                    alt="Check-in selfie"
+                    className="w-full h-48 object-cover rounded-lg border"
+                  />
+                </div>
+              )}
+              {previewRecord.checkOutSelfieUrl && (
+                <div>
+                  <p className="text-xs font-semibold text-slate-500 mb-1">Check-Out Selfie</p>
+                  <img
+                    src={buildAuthorizedDownloadUrl(previewRecord.checkOutSelfieUrl)}
+                    alt="Check-out selfie"
+                    className="w-full h-48 object-cover rounded-lg border"
+                  />
+                </div>
+              )}
+            </div>
             <div className="p-3 rounded-lg bg-slate-50 border space-y-1 text-xs">
               <p><strong>Date:</strong> {previewRecord.date}</p>
               <p><strong>Check-in:</strong> {previewRecord.checkIn ? formatDateTime(previewRecord.checkIn) : '—'}</p>
