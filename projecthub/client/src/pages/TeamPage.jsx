@@ -18,9 +18,9 @@ export default function TeamPage() {
   const [form, setForm] = useState({
     name: '',
     email: '',
-    role: 'Developer',
-    jobTitle: 'Software Engineer',
-    department: 'Engineering',
+    role: 'Employee',
+    jobTitle: '',
+    department: '',
     password: 'Password@123',
     projectIds: [],
   });
@@ -48,9 +48,9 @@ export default function TeamPage() {
       setForm({
         name: '',
         email: '',
-        role: 'Developer',
-        jobTitle: 'Software Engineer',
-        department: 'Engineering',
+        role: 'Employee',
+        jobTitle: '',
+        department: '',
         password: 'Password@123',
         projectIds: [],
       });
@@ -96,14 +96,14 @@ export default function TeamPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Employees</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Manage Admin and Developer accounts and project assignments.
+            Manage employee accounts, roles, and project assignments.
           </p>
         </div>
 
         {isAdmin && (
           <button type="button" onClick={() => setInviteOpen(true)} className="btn-primary text-xs">
             <UserPlus className="w-4 h-4" />
-            Add Developer
+            Add Employee
           </button>
         )}
       </div>
@@ -205,22 +205,34 @@ export default function TeamPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium mb-1">Role</label>
+              <label className="block text-xs font-medium mb-1">Access Level *</label>
               <select
                 value={form.role}
                 onChange={(e) => setForm({ ...form, role: e.target.value })}
                 className="input-field"
               >
+                <option value="Employee">Employee</option>
                 <option value="Admin">Admin</option>
-                <option value="Developer">Developer</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium mb-1">Job Title</label>
+              <label className="block text-xs font-medium mb-1">Employee Role / Designation *</label>
               <input
                 type="text"
+                required
                 value={form.jobTitle}
                 onChange={(e) => setForm({ ...form, jobTitle: e.target.value })}
+                placeholder="e.g. Designer, Manager, Sales, Engineer..."
+                className="input-field"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium mb-1">Department</label>
+              <input
+                type="text"
+                value={form.department}
+                onChange={(e) => setForm({ ...form, department: e.target.value })}
+                placeholder="e.g. Operations, Design, Finance, IT..."
                 className="input-field"
               />
             </div>
@@ -290,22 +302,24 @@ export default function TeamPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium mb-1">Role</label>
+                <label className="block text-xs font-medium mb-1">Access Level</label>
                 <select
-                  value={selectedMember.role}
+                  value={selectedMember.role === 'Developer' ? 'Employee' : selectedMember.role}
                   onChange={(e) => setSelectedMember({ ...selectedMember, role: e.target.value })}
                   className="input-field"
                 >
+                  <option value="Employee">Employee</option>
                   <option value="Admin">Admin</option>
-                  <option value="Developer">Developer</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium mb-1">Job Title</label>
+                <label className="block text-xs font-medium mb-1">Employee Role / Designation</label>
                 <input
                   type="text"
+                  required
                   value={selectedMember.jobTitle || ''}
                   onChange={(e) => setSelectedMember({ ...selectedMember, jobTitle: e.target.value })}
+                  placeholder="e.g. Designer, Manager, Accountant..."
                   className="input-field"
                 />
               </div>

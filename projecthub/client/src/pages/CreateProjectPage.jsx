@@ -18,7 +18,7 @@ export default function CreateProjectPage() {
     name: '',
     description: '',
     objectives: '',
-    projectType: 'Project',
+    projectType: '',
     category: '',
     clientName: '',
     technologies: 'React, Node.js, Express, MongoDB',
@@ -160,15 +160,15 @@ export default function CreateProjectPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium mb-1.5">Program / Project Type *</label>
-              <select
+              <label className="block text-xs font-medium mb-1.5">Project Type (Manual Entry) *</label>
+              <input
+                type="text"
+                required
                 value={form.projectType}
                 onChange={(e) => setForm({ ...form, projectType: e.target.value })}
+                placeholder="Type project type manually (e.g. Software, Workshop, Printing Job)..."
                 className="input-field"
-              >
-                <option value="Project">Project</option>
-                <option value="Workshop / Educational Program">Workshop / Educational Program</option>
-              </select>
+              />
             </div>
 
             <div>

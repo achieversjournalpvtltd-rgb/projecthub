@@ -87,7 +87,7 @@ const projectSchema = new mongoose.Schema(
     },
     projectType: {
       type: String,
-      enum: PROJECT_TYPES,
+      trim: true,
       default: 'Project',
       index: true,
     },

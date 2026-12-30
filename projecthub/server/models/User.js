@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
-const USER_ROLES = ['Super Admin', 'Admin', 'Developer'];
+const USER_ROLES = ['Super Admin', 'Admin', 'Employee', 'Developer'];
 
 const PERMISSION_KEYS = [
   'jobs',

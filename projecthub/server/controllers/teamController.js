@@ -74,12 +74,12 @@ async function createTeamMember(req, res, next) {
       return res.status(409).json({ message: 'A team member with this email already exists.' });
     }
 
-    let targetRole = role && USER_ROLES.includes(role) ? role : 'Developer';
+    let targetRole = role && USER_ROLES.includes(role) ? role : 'Employee';
     if (req.user.role !== 'Admin' && req.user.role !== 'Super Admin') {
-      targetRole = 'Developer';
+      targetRole = 'Employee';
     }
     if (targetRole === 'Super Admin' && req.user.role !== 'Super Admin') {
-      targetRole = 'Developer';
+      targetRole = 'Employee';
     }
 
     const member = await User.create({
@@ -88,8 +88,8 @@ async function createTeamMember(req, res, next) {
       email: email.toLowerCase().trim(),
       password: password && password.length >= 6 ? password : 'Password@123',
       role: targetRole,
-      jobTitle: jobTitle || 'Software Engineer',
-      department: department || 'Engineering',
+      jobTitle: (jobTitle || '').trim() || 'Employee',
+      department: (department || '').trim() || 'General',
       monthlySalary: Number(req.body.monthlySalary) || 0,
       invitedBy: req.user._id,
     });
